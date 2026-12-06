@@ -1,5 +1,6 @@
 "use client";
 
+import { readReceiptWidth, saveReceiptWidth, type ReceiptWidth } from "@/lib/pos/receipt-width";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -106,6 +107,9 @@ export function PosScreen({
   const [heldBills, setHeldBills] = useState<HeldBill[]>([]);
   const [saving, setSaving] = useState(false);
   const [lastBill, setLastBill] = useState<LastBill | null>(null);
+  // Paper width of this computer's receipt printer (cookie, read by the receipt page)
+  const [receiptWidth, setReceiptWidth] = useState<ReceiptWidth>("80");
+  useEffect(() => setReceiptWidth(readReceiptWidth()), []);
   const [flashId, setFlashId] = useState<string | null>(null);
   const [coupon, setCoupon] = useState<{ code: string; pct: number; phone: string } | null>(
     editSale?.coupon_code ? { code: editSale.coupon_code, pct: editSale.coupon_pct, phone: editSale.phone ?? "" } : null
@@ -845,6 +849,22 @@ export function PosScreen({
                     <Printer className="w-4 h-4" />
                     Reprint
                   </button>
+                  <label className="ml-auto flex items-center gap-1.5 text-xs text-neutral-500" title="Use 58mm if bills come out cut off on the right">
+                    Paper
+                    <select
+                      value={receiptWidth}
+                      onChange={(e) => {
+                        const width = e.target.value as ReceiptWidth;
+                        saveReceiptWidth(width);
+                        setReceiptWidth(width);
+                        toast.success(`Bills on this computer will print ${width}mm wide`);
+                      }}
+                      className="px-1.5 py-1 border border-gray-200 rounded-md bg-white text-neutral-700"
+                    >
+                      <option value="80">80mm</option>
+                      <option value="58">58mm</option>
+                    </select>
+                  </label>
                 </div>
               )}
             </div>
