@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient, getSessionUserId } from "@/lib/supabase/server";
 import { paymentSchema } from "@/lib/validations";
+import { dateFilterRange } from "@/lib/time";
 import type { Payment } from "@/lib/types";
 
 export type DateFilter = {
@@ -19,54 +20,12 @@ async function getUserId() {
   return { supabase, userId };
 }
 
-function getDateRange(filters?: DateFilter): { from?: string; to?: string } {
-  if (!filters?.filter || filters.filter === "all") return {};
-
-  const now = new Date();
-
-  if (filters.filter === "last7days") {
-    const from = new Date(now);
-    from.setDate(from.getDate() - 7);
-    return { from: from.toISOString(), to: now.toISOString() };
-  }
-
-  if (filters.filter === "thisMonth") {
-    const from = new Date(now.getFullYear(), now.getMonth(), 1);
-    return { from: from.toISOString(), to: now.toISOString() };
-  }
-
-  if (filters.filter === "lastMonth") {
-    const from = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const to = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
-    return { from: from.toISOString(), to: to.toISOString() };
-  }
-
-  if (filters.filter === "year" && filters.year) {
-    const yr = parseInt(filters.year);
-    const from = new Date(yr, 0, 1);
-    const to = new Date(yr, 11, 31, 23, 59, 59);
-    return { from: from.toISOString(), to: to.toISOString() };
-  }
-
-  if (filters.filter === "custom") {
-    const from = filters.startDate
-      ? new Date(filters.startDate).toISOString()
-      : undefined;
-    const to = filters.endDate
-      ? new Date(filters.endDate + "T23:59:59").toISOString()
-      : undefined;
-    return { from, to };
-  }
-
-  return {};
-}
-
 export async function getCustomerPayments(
   customerId: string,
   filters?: DateFilter
 ): Promise<Payment[]> {
   const { supabase } = await getUserId();
-  const { from, to } = getDateRange(filters);
+  const { from, to } = dateFilterRange(filters);
 
   let query = supabase
     .from("payments")
@@ -112,7 +71,7 @@ export async function getCustomerBalance(
   filters?: DateFilter
 ) {
   const { supabase } = await getUserId();
-  const { from, to } = getDateRange(filters);
+  const { from, to } = dateFilterRange(filters);
 
   // Total invoiced (only tax invoices)
   let invoiceQuery = supabase

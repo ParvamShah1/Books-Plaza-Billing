@@ -8,6 +8,7 @@ import { bulkProductItemSchema } from "@/lib/validations";
 import type { Customer, Entity, Invoice, InvoiceType } from "@/lib/types";
 import type { InvoiceItemInput } from "@/lib/validations";
 import { Plus, Trash2, Loader2, Upload, Download } from "lucide-react";
+import { formatIST, todayIST } from "@/lib/time";
 
 interface InvoiceFormProps {
   customers: Customer[];
@@ -34,9 +35,9 @@ export function InvoiceForm({ customers, entities, invoice }: InvoiceFormProps) 
   const [notes, setNotes] = useState(invoice?.notes || "");
   const [invoiceDate, setInvoiceDate] = useState(() => {
     if (invoice?.created_at) {
-      return new Date(invoice.created_at).toISOString().split("T")[0];
+      return formatIST(invoice.created_at, "yyyy-MM-dd");
     }
-    return new Date().toISOString().split("T")[0];
+    return todayIST();
   });
   const [items, setItems] = useState<InvoiceItemInput[]>(
     invoice?.items?.map((item) => ({

@@ -9,49 +9,7 @@ import { CustomerPaymentSection } from "@/components/customer-payment-section";
 import { PaymentFilters } from "@/components/payment-filters";
 import { DownloadLedgerButton } from "@/components/download-ledger-button";
 import Link from "next/link";
-import { format } from "date-fns";
-
-function getDateRange(filters: DateFilter): { from?: string; to?: string } {
-  if (!filters.filter || filters.filter === "all") return {};
-
-  const now = new Date();
-
-  if (filters.filter === "last7days") {
-    const from = new Date(now);
-    from.setDate(from.getDate() - 7);
-    return { from: from.toISOString(), to: now.toISOString() };
-  }
-
-  if (filters.filter === "thisMonth") {
-    const from = new Date(now.getFullYear(), now.getMonth(), 1);
-    return { from: from.toISOString(), to: now.toISOString() };
-  }
-
-  if (filters.filter === "lastMonth") {
-    const from = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const to = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
-    return { from: from.toISOString(), to: to.toISOString() };
-  }
-
-  if (filters.filter === "year" && filters.year) {
-    const yr = parseInt(filters.year);
-    const from = new Date(yr, 0, 1);
-    const to = new Date(yr, 11, 31, 23, 59, 59);
-    return { from: from.toISOString(), to: to.toISOString() };
-  }
-
-  if (filters.filter === "custom") {
-    const from = filters.startDate
-      ? new Date(filters.startDate).toISOString()
-      : undefined;
-    const to = filters.endDate
-      ? new Date(filters.endDate + "T23:59:59").toISOString()
-      : undefined;
-    return { from, to };
-  }
-
-  return {};
-}
+import { dateFilterRange, formatIST } from "@/lib/time";
 
 export default async function CustomerDetailPage({
   params,
@@ -70,7 +28,7 @@ export default async function CustomerDetailPage({
     endDate: resolvedSearchParams?.endDate,
   };
 
-  const dateRange = getDateRange(dateFilter);
+  const dateRange = dateFilterRange(dateFilter);
 
   const [customer, invoices, payments, balance] = await Promise.all([
     getCustomer(id),
@@ -189,7 +147,7 @@ export default async function CustomerDetailPage({
                       {formatCurrency(inv.grand_total)}
                     </td>
                     <td className="px-4 sm:px-6 py-3 text-sm text-neutral-500">
-                      {format(new Date(inv.created_at), "dd MMM yyyy")}
+                      {formatIST(inv.created_at, "dd MMM yyyy")}
                     </td>
                   </tr>
                 ))}
@@ -231,7 +189,7 @@ export default async function CustomerDetailPage({
                 {payments.map((payment) => (
                   <tr key={payment.id} className="hover:bg-gray-50">
                     <td className="px-4 sm:px-6 py-3 text-sm text-neutral-700">
-                      {format(new Date(payment.created_at), "dd MMM yyyy, hh:mm a")}
+                      {formatIST(payment.created_at, "dd MMM yyyy, hh:mm a")}
                     </td>
                     <td className="px-4 sm:px-6 py-3 text-sm font-medium text-green-600 text-right">
                       +{formatCurrency(payment.amount)}
