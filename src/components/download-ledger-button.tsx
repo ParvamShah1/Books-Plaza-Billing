@@ -48,6 +48,7 @@ export function DownloadLedgerButton({
 
       const formatDate = (dateStr: string) =>
         new Date(dateStr).toLocaleDateString("en-IN", {
+          timeZone: "Asia/Kolkata",
           day: "2-digit",
           month: "short",
           year: "numeric",
@@ -76,6 +77,7 @@ export function DownloadLedgerButton({
       }
 
       const today = new Date().toLocaleDateString("en-IN", {
+        timeZone: "Asia/Kolkata",
         day: "2-digit",
         month: "short",
         year: "numeric",

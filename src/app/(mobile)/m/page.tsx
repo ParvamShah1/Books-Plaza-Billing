@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { format } from "date-fns";
+import { formatIST, todayIST } from "@/lib/time";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { requireRole } from "@/lib/pos/guard";
 import { getLocations } from "@/lib/actions/catalog";
@@ -15,10 +15,6 @@ const RANGES = [
   { key: "7d", label: "7 days" },
   { key: "month", label: "This month" },
 ];
-
-function todayInIndia() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
-}
 
 function addDays(day: string, n: number) {
   return new Date(new Date(`${day}T00:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10);
@@ -60,7 +56,7 @@ function chartBars(overview: Overview, from: string, to: string): Bar[] | null {
   return Array.from({ length: count }, (_, i) => {
     const day = addDays(from, i);
     const row = overview.days.find((d) => d.day === day);
-    return { label: format(new Date(day), "EEE d MMM"), short: day.slice(8), value: row?.total ?? 0, bills: row?.bills ?? 0 };
+    return { label: formatIST(day, "EEE d MMM"), short: day.slice(8), value: row?.total ?? 0, bills: row?.bills ?? 0 };
   });
 }
 
@@ -71,7 +67,7 @@ export default async function OverviewPage({
 }) {
   await requireRole(["ADMIN"]);
   const params = await searchParams;
-  const today = todayInIndia();
+  const today = todayIST();
   const range = params.range || "today";
   const { from, to } = rangeDates(range, today, params);
   const locationId = params.loc || undefined;
@@ -136,7 +132,7 @@ export default async function OverviewPage({
         )}
         <details className="text-sm" open={range === "custom"}>
           <summary className="text-neutral-500 cursor-pointer">
-            {from === to ? format(new Date(from), "EEEE, d MMM yyyy") : `${format(new Date(from), "d MMM")} – ${format(new Date(to), "d MMM yyyy")}`}
+            {from === to ? formatIST(from, "EEEE, d MMM yyyy") : `${formatIST(from, "d MMM")} – ${formatIST(to, "d MMM yyyy")}`}
             <span className="text-orange-600 ml-2">Change dates</span>
           </summary>
           <form action="/m" className="flex items-end gap-2 mt-2">

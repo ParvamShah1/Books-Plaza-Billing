@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { formatIST } from "@/lib/time";
 import { BUSINESS } from "@/lib/pos/business";
 import { billName, formatQty } from "@/lib/pos/billing";
 
@@ -27,20 +27,31 @@ function compact(n: number) {
 }
 
 // 80mm thermal receipt. Also used (wider) for the public bill page.
-export function Receipt({ data, cancelled = false }: { data: ReceiptData; cancelled?: boolean }) {
+// narrow: about 46mm wide, for printers that only print a 58mm-wide strip.
+export function Receipt({
+  data,
+  cancelled = false,
+  narrow = false,
+}: {
+  data: ReceiptData;
+  cancelled?: boolean;
+  narrow?: boolean;
+}) {
   const couponDiscount = Number(data.coupon_discount ?? 0);
   const savings = Number(data.total_discount) + couponDiscount;
+  const small = narrow ? "text-[11px]" : "text-xs";
+  const big = narrow ? "text-sm" : "text-base";
 
   return (
     <div className="receipt text-black bg-white" style={{ fontFamily: "'Segoe UI', system-ui, sans-serif" }}>
       <div className="text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/booksplaza-logo.png" alt={BUSINESS.name} className="mx-auto h-14 w-auto" />
-        <p className="font-bold text-base mt-2">{data.location_name}</p>
-        {data.location_address && <p className="text-xs">{data.location_address}</p>}
-        <p className="text-xs mt-1">Ph: {BUSINESS.phone}</p>
-        <p className="text-xs">{BUSINESS.email}</p>
-        <p className="text-xs">GSTIN: {BUSINESS.gstin}</p>
+        <img src="/booksplaza-logo.png" alt={BUSINESS.name} className={`mx-auto w-auto ${narrow ? "h-10" : "h-14"}`} />
+        <p className={`font-bold mt-2 ${big}`}>{data.location_name}</p>
+        {data.location_address && <p className={small}>{data.location_address}</p>}
+        <p className={`${small} mt-1`}>Ph: {BUSINESS.phone}</p>
+        <p className={small}>{BUSINESS.email}</p>
+        <p className={small}>GSTIN: {BUSINESS.gstin}</p>
       </div>
 
       {cancelled && (
@@ -48,66 +59,96 @@ export function Receipt({ data, cancelled = false }: { data: ReceiptData; cancel
       )}
 
       <div className="border-t border-dashed border-black my-2" />
-      <div className="flex justify-between text-xs">
+      <div className={`flex justify-between ${small}`}>
         <span>Bill: <b>{data.invoice_no}</b></span>
         <span>{data.payment_mode}</span>
       </div>
       {data.paid_at && (
-        <p className="text-xs">{format(new Date(data.paid_at), "dd/MM/yyyy hh:mm a")}</p>
+        <p className={small}>{formatIST(data.paid_at, "dd/MM/yyyy hh:mm a")}</p>
       )}
       <div className="border-t border-dashed border-black my-2" />
 
-      <table className="w-full table-fixed text-xs">
-        <colgroup>
-          <col />
-          <col style={{ width: "11%" }} />
-          <col style={{ width: "21%" }} />
-          <col style={{ width: "23%" }} />
-        </colgroup>
-        <thead>
-          <tr className="border-b border-black">
-            <th className="text-left font-semibold py-1">Item</th>
-            <th className="text-right font-semibold py-1 pl-2">Qty</th>
-            <th className="text-right font-semibold py-1 pl-2">Rate</th>
-            <th className="text-right font-semibold py-1 pl-2">Amt</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.items.map((item, i) => (
-            <tr key={i} className="align-top">
-              <td className="py-1 pr-1 break-words">
-                {billName(item.name)}
-                {Number(item.discount_amt) > 0 && (
-                  <div className="text-[10px]">Disc -{compact(item.discount_amt)}</div>
-                )}
-              </td>
-              <td className="py-1 pl-2 text-right whitespace-nowrap tabular-nums">{formatQty(Number(item.qty))}</td>
-              <td className="py-1 pl-2 text-right whitespace-nowrap tabular-nums">{compact(item.price)}</td>
-              <td className="py-1 pl-2 text-right whitespace-nowrap tabular-nums">{compact(item.amount)}</td>
+      {narrow ? (
+        // 58mm: only the amount on the right; qty x rate goes under the book name
+        <table className={`w-full table-fixed ${small}`}>
+          <colgroup>
+            <col />
+            <col style={{ width: "34%" }} />
+          </colgroup>
+          <thead>
+            <tr className="border-b border-black">
+              <th className="text-left font-semibold py-1">Item</th>
+              <th className="text-right font-semibold py-1 pl-1">Amt</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.items.map((item, i) => (
+              <tr key={i} className="align-top">
+                <td className="py-1 pr-1 break-words">
+                  {billName(item.name)}
+                  <div className="text-[10px] tabular-nums">
+                    {formatQty(Number(item.qty))} x {compact(item.price)}
+                    {Number(item.discount_amt) > 0 && <> · Disc -{compact(item.discount_amt)}</>}
+                  </div>
+                </td>
+                <td className="py-1 pl-1 text-right whitespace-nowrap tabular-nums">{compact(item.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <table className="w-full table-fixed text-xs">
+          <colgroup>
+            <col />
+            <col style={{ width: "11%" }} />
+            <col style={{ width: "21%" }} />
+            <col style={{ width: "23%" }} />
+          </colgroup>
+          <thead>
+            <tr className="border-b border-black">
+              <th className="text-left font-semibold py-1">Item</th>
+              <th className="text-right font-semibold py-1 pl-2">Qty</th>
+              <th className="text-right font-semibold py-1 pl-2">Rate</th>
+              <th className="text-right font-semibold py-1 pl-2">Amt</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.items.map((item, i) => (
+              <tr key={i} className="align-top">
+                <td className="py-1 pr-1 break-words">
+                  {billName(item.name)}
+                  {Number(item.discount_amt) > 0 && (
+                    <div className="text-[10px]">Disc -{compact(item.discount_amt)}</div>
+                  )}
+                </td>
+                <td className="py-1 pl-2 text-right whitespace-nowrap tabular-nums">{formatQty(Number(item.qty))}</td>
+                <td className="py-1 pl-2 text-right whitespace-nowrap tabular-nums">{compact(item.price)}</td>
+                <td className="py-1 pl-2 text-right whitespace-nowrap tabular-nums">{compact(item.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
 
       <div className="border-t border-dashed border-black my-2" />
-      <div className="text-xs space-y-0.5">
+      <div className={`${small} space-y-0.5`}>
         <div className="flex justify-between"><span>Total qty</span><span>{formatQty(Number(data.total_qty))}</span></div>
         <div className="flex justify-between"><span>MRP total</span><span>{money(data.total_mrp)}</span></div>
         {savings > 0 && (
           <div className="flex justify-between"><span>Discount</span><span>-{money(savings)}</span></div>
         )}
       </div>
-      <div className="flex justify-between font-bold text-base border-t border-black mt-1 pt-1">
+      <div className={`flex justify-between font-bold ${big} border-t border-black mt-1 pt-1`}>
         <span>Total</span>
         <span>₹{money(data.payable)}</span>
       </div>
       {savings > 0 && (
-        <p className="text-center text-xs font-semibold mt-1">You saved ₹{money(savings)}</p>
+        <p className={`text-center ${small} font-semibold mt-1`}>You saved ₹{money(savings)}</p>
       )}
 
       <div className="border-t border-dashed border-black my-2" />
       {BUSINESS.footer.map((line) => (
-        <p key={line} className="text-center text-xs font-semibold">{line}</p>
+        <p key={line} className={`text-center ${small} font-semibold`}>{line}</p>
       ))}
     </div>
   );

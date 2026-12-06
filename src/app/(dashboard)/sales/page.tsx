@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { format } from "date-fns";
+import { formatIST, todayIST } from "@/lib/time";
 import { requireRole } from "@/lib/pos/guard";
 import { getLocations } from "@/lib/actions/catalog";
 import { getCategorySales, getSales } from "@/lib/actions/sales";
@@ -19,10 +19,6 @@ export const metadata = { title: "Sales - Books Plaza" };
 
 const PAGE_SIZE = 50;
 
-function todayInIndia() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
-}
-
 const statusTabs = [
   { value: "PAID", label: "Paid" },
   { value: "HELD", label: "On hold" },
@@ -38,7 +34,7 @@ export default async function SalesPage({
   const staff = await requireRole(["ADMIN", "STAFF"]);
   const params = await searchParams;
   const isAdmin = staff.role === "ADMIN";
-  const today = todayInIndia();
+  const today = todayIST();
   const from = params.from || today;
   const to = params.to || from;
   const status = params.status || "PAID";
@@ -69,7 +65,7 @@ export default async function SalesPage({
 
   return (
     <div>
-      <PageHeader title="Sales" description={from === to ? format(new Date(from), "EEEE, dd MMM yyyy") : `${from} to ${to}`}>
+      <PageHeader title="Sales" description={from === to ? formatIST(from, "EEEE, dd MMM yyyy") : `${from} to ${to}`}>
         <Link href="/pos" className={primaryButtonClass}>
           <ScanBarcode className="w-4 h-4" />
           New bill
@@ -159,7 +155,7 @@ export default async function SalesPage({
                       {sale.edited_at && <div className="text-xs text-blue-600 font-normal">Edited</div>}
                     </td>
                     <td className="px-4 py-3 text-sm text-neutral-500">
-                      {format(new Date(sale.paid_at ?? sale.created_at), from === to ? "hh:mm a" : "dd MMM, hh:mm a")}
+                      {formatIST(sale.paid_at ?? sale.created_at, from === to ? "hh:mm a" : "dd MMM, hh:mm a")}
                     </td>
                     <td className="px-4 py-3 text-sm text-neutral-600">{sale.location?.name}</td>
                     <td className="px-4 py-3 text-sm text-neutral-600 tracking-wide">{sale.phone === NO_PHONE ? "Not given" : sale.phone ?? "—"}</td>

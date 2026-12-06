@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { format } from "date-fns";
+import { formatIST } from "@/lib/time";
 import { requireRole } from "@/lib/pos/guard";
 import { getCategories, getLocations } from "@/lib/actions/catalog";
 import { getRecentReceipts, getStock } from "@/lib/actions/stock";
@@ -138,7 +138,7 @@ export default async function StockPage({
                   {r.location?.name}
                   {r.supplier && <span className="text-neutral-400"> · from {r.supplier}</span>}
                 </span>
-                <span className="text-neutral-400">{format(new Date(r.created_at), "dd MMM, hh:mm a")}</span>
+                <span className="text-neutral-400">{formatIST(r.created_at, "dd MMM, hh:mm a")}</span>
                 <span className="font-semibold text-neutral-900 w-20 text-right">{formatQty(Number(r.total_qty))} books</span>
               </div>
             ))}

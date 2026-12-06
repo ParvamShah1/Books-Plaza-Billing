@@ -4,7 +4,7 @@ import { formatCurrency, numberToWords } from "@/lib/calculations";
 import { PageHeader } from "@/components/ui/page-header";
 import { InvoiceActions } from "@/components/invoice-actions";
 import { InvoicePreviewWrapper } from "@/components/invoice-preview-wrapper";
-import { format } from "date-fns";
+import { formatIST } from "@/lib/time";
 import Link from "next/link";
 
 export default async function InvoiceDetailPage({
@@ -108,7 +108,7 @@ export default async function InvoiceDetailPage({
             <div>
               <span style={{ fontSize: "10px", color: "#000", fontWeight: 600 }}>Date</span>
               <p style={{ fontSize: "12px", fontWeight: 600, color: "#000" }}>
-                {format(new Date(invoice.created_at), "dd-MMM-yyyy")}
+                {formatIST(invoice.created_at, "dd-MMM-yyyy")}
               </p>
             </div>
           </div>

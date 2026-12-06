@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { InvoiceFilters } from "@/components/invoice-filters";
 import { InvoicePagination } from "@/components/invoice-pagination";
 import { FileText, Plus } from "lucide-react";
-import { format } from "date-fns";
+import { formatIST } from "@/lib/time";
 
 const PAGE_SIZE = 20;
 
@@ -101,7 +101,7 @@ export default async function InvoicesPage({
                       {formatCurrency(invoice.grand_total)}
                     </td>
                     <td className="px-4 sm:px-6 py-3 sm:py-4 text-sm text-neutral-500 hidden sm:table-cell">
-                      {format(new Date(invoice.created_at), "dd MMM yyyy")}
+                      {formatIST(invoice.created_at, "dd MMM yyyy")}
                     </td>
                   </tr>
                 ))}

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
+import { formatIST } from "@/lib/time";
 import { Plus, Pencil, Trash2, Loader2, Warehouse, Store } from "lucide-react";
 import { saveLocation, saveCategory, deleteCategory, saveDiscounts } from "@/lib/actions/catalog";
 import { setStaff } from "@/lib/actions/staff";
@@ -92,8 +92,8 @@ function LocationsTab({ locations }: { locations: Location[] }) {
                 </p>
                 <p className="text-xs text-neutral-400 truncate">
                   {l.kind === "WAREHOUSE" ? "Warehouse" : "Exhibition"}
-                  {l.start_date && ` · ${format(new Date(l.start_date), "dd MMM yyyy")}`}
-                  {l.end_date && ` – ${format(new Date(l.end_date), "dd MMM yyyy")}`}
+                  {l.start_date && ` · ${formatIST(l.start_date, "dd MMM yyyy")}`}
+                  {l.end_date && ` – ${formatIST(l.end_date, "dd MMM yyyy")}`}
                   {l.address && ` · ${l.address}`}
                 </p>
               </div>

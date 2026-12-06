@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { todayIST } from "@/lib/time";
 
 interface PaymentFiltersProps {
   customerId: string;
@@ -14,7 +15,7 @@ export function PaymentFilters({ customerId }: PaymentFiltersProps) {
   const currentYear = searchParams.get("year");
 
   const [selectedYear, setSelectedYear] = useState(
-    currentYear || new Date().getFullYear().toString()
+    currentYear || todayIST().slice(0, 4)
   );
   const [startDate, setStartDate] = useState(
     searchParams.get("startDate") || ""
@@ -30,7 +31,7 @@ export function PaymentFilters({ customerId }: PaymentFiltersProps) {
     { value: "custom", label: "Custom Range" },
   ];
 
-  const currentYearNum = new Date().getFullYear();
+  const currentYearNum = Number(todayIST().slice(0, 4));
   const years = Array.from({ length: 5 }, (_, i) => currentYearNum - i);
 
   function handleFilterChange(filterValue: string) {

@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { formatIST, todayIST } from "@/lib/time";
 import { requireRole } from "@/lib/pos/guard";
 import { getLocations } from "@/lib/actions/catalog";
 import { getExpenses } from "@/lib/actions/expenses";
@@ -15,10 +15,6 @@ import { Banknote, IndianRupee, Wallet, Receipt } from "lucide-react";
 
 export const metadata = { title: "Expenses - Books Plaza" };
 
-function todayInIndia() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
-}
-
 // Staff can remove their own entry for a day after adding it (same rule as the database)
 function addedInLastDay(createdAt: string) {
   return new Date(createdAt).getTime() > Date.now() - 86400000;
@@ -32,7 +28,7 @@ export default async function ExpensesPage({
   const staff = await requireRole(["ADMIN", "STAFF"]);
   const params = await searchParams;
   const isAdmin = staff.role === "ADMIN";
-  const today = todayInIndia();
+  const today = todayIST();
   const from = params.from || today;
   const to = params.to || from;
   const locationId = isAdmin ? params.location : staff.location_id ?? undefined;
@@ -54,7 +50,7 @@ export default async function ExpensesPage({
     isAdmin || (e.created_by === staff.id && addedInLastDay(e.created_at));
 
   const th = "px-4 py-3 text-xs font-medium text-neutral-500 uppercase tracking-wider";
-  const range = from === to ? format(new Date(from), "EEEE, dd MMM yyyy") : `${from} to ${to}`;
+  const range = from === to ? formatIST(from, "EEEE, dd MMM yyyy") : `${from} to ${to}`;
 
   return (
     <div>
@@ -134,8 +130,8 @@ export default async function ExpensesPage({
               {expenses.map((e) => (
                 <tr key={e.id} className="hover:bg-white/60">
                   <td className="px-4 py-3 text-sm text-neutral-500 whitespace-nowrap">
-                    {format(new Date(e.spent_on), "dd MMM")}
-                    <div className="text-xs text-neutral-400">{format(new Date(e.created_at), "hh:mm a")}</div>
+                    {formatIST(e.spent_on, "dd MMM")}
+                    <div className="text-xs text-neutral-400">{formatIST(e.created_at, "hh:mm a")}</div>
                   </td>
                   {!locationId && <td className="px-4 py-3 text-sm text-neutral-600">{e.location?.name}</td>}
                   <td className="px-4 py-3 text-sm font-medium text-neutral-900">{expenseLabel(e.category)}</td>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { format } from "date-fns";
+import { formatIST } from "@/lib/time";
 import { Loader2, Trash2, FolderOpen } from "lucide-react";
 import { formatQty, formatRupees } from "@/lib/pos/billing";
 import { toIsbn13 } from "@/lib/pos/isbn";
@@ -240,7 +240,7 @@ export function HeldBillsDialog({
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-neutral-900 truncate">{bill.hold_ref || bill.phone || "No reference"}</p>
             <p className="text-xs text-neutral-400">
-              {format(new Date(bill.created_at), "hh:mm a, dd MMM")} · {formatQty(Number(bill.total_qty))} books
+              {formatIST(bill.created_at, "hh:mm a, dd MMM")} · {formatQty(Number(bill.total_qty))} books
               {bill.hold_ref && bill.phone ? ` · ${bill.phone}` : ""}
             </p>
           </div>
