@@ -16,8 +16,8 @@ export default async function ReceiptPage({
   const { print } = await searchParams;
   const [sale, cookieStore] = await Promise.all([getSale(id), cookies()]);
   if (!sale || sale.status === "HELD") notFound();
-  // 58: keep everything inside the left ~46mm, where narrow printers print. Left-aligned, not
-  // centred, since the printable strip starts at the left edge.
+  // 58: a 42mm bill from 4mm to 46mm across the page. Narrow printers print a ~48mm strip and
+  // drop the first ~3mm on the left, so it's left-aligned (not centred) with a 4mm left margin.
   const narrow = parseReceiptWidth(cookieStore.get(RECEIPT_WIDTH_COOKIE)?.value) === "58";
 
   return (
@@ -27,7 +27,7 @@ export default async function ReceiptPage({
         body { background: white !important; }
       `}</style>
       <div
-        className={narrow ? "px-[1mm] py-[3mm]" : "mx-auto p-[4mm]"}
+        className={narrow ? "pl-[4mm] py-[3mm]" : "mx-auto p-[4mm]"}
         style={{ width: narrow ? "46mm" : "80mm" }}
       >
         <Receipt
