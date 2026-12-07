@@ -15,6 +15,7 @@ export type HeldBill = {
   total_qty: number;
   created_at: string;
   coupon_code: string | null;
+  extra_discount_pct: number;
 };
 
 const primaryButton =

@@ -34,6 +34,7 @@ import {
   AlertTriangle,
   RotateCcw,
   Ticket,
+  Percent,
   CreditCard,
 } from "lucide-react";
 
@@ -59,6 +60,7 @@ export type EditSale = {
   phone: string | null;
   coupon_code: string | null;
   coupon_pct: number;
+  extra_pct: number;
 };
 
 // Each tap on a "Type price" tile is a different book, so it gets its own row
@@ -116,6 +118,8 @@ export function PosScreen({
   );
   const [couponInput, setCouponInput] = useState("");
   const [couponChecking, setCouponChecking] = useState(false);
+  // Extra % off the whole bill, given by the cashier (after the coupon)
+  const [extraPct, setExtraPct] = useState(editSale?.extra_pct ? String(editSale.extra_pct) : "");
 
   // Catalog panel, as in the old billing screen: loose items (bookmarks, books by kg...) to start with;
   // choosing a category or typing a filter shows every book that matches
@@ -127,6 +131,7 @@ export function PosScreen({
   const phoneRef = useRef<HTMLInputElement>(null);
   const scanRef = useRef<HTMLInputElement>(null);
   const couponRef = useRef<HTMLInputElement>(null);
+  const extraRef = useRef<HTMLInputElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
   const qtyRefs = useRef(new Map<string, HTMLInputElement>());
   const priceRefs = useRef(new Map<string, HTMLInputElement>());
@@ -139,9 +144,10 @@ export function PosScreen({
     () =>
       billTotals(
         lines.map((l) => ({ qty: num(l.qty), price: num(l.price), discount: l.discount })),
-        coupon?.pct ?? 0
+        coupon?.pct ?? 0,
+        num(extraPct)
       ),
-    [lines, coupon]
+    [lines, coupon, extraPct]
   );
   const phoneValid = phone === "" || phone === NO_PHONE || isValidMobile(phone);
   const visibleMatches = canNameSearch(scan.trim()) ? nameMatches : [];
@@ -153,7 +159,7 @@ export function PosScreen({
     if (!locationId) return [];
     const { data } = await supabase
       .from("sales")
-      .select("id, hold_ref, phone, payable, total_qty, created_at, coupon_code")
+      .select("id, hold_ref, phone, payable, total_qty, created_at, coupon_code, extra_discount_pct")
       .eq("status", "HELD")
       .eq("location_id", locationId)
       .order("created_at", { ascending: false });
@@ -336,6 +342,7 @@ export function PosScreen({
     setNameMatches([]);
     setCoupon(null);
     setCouponInput("");
+    setExtraPct("");
     phoneRef.current?.focus();
   }
 
@@ -460,6 +467,7 @@ export function PosScreen({
         sale_id: editSale.id,
         phone: phone || null,
         payment_mode: mode,
+        extra_pct: num(extraPct),
         items: lines.map((l) => ({ item_id: l.item_id, qty: num(l.qty), price: num(l.price) })),
       },
     });
@@ -490,6 +498,7 @@ export function PosScreen({
         payment_mode: mode ?? null,
         hold_ref: ref ?? holdRef,
         coupon_code: coupon?.code ?? null,
+        extra_pct: num(extraPct),
         items: lines.map((l) => ({ item_id: l.item_id, qty: num(l.qty), price: num(l.price) })),
       },
     });
@@ -592,6 +601,7 @@ export function PosScreen({
     setPhone(bill.phone ?? "");
     setCoupon(null);
     if (bill.coupon_code && bill.phone) applyCoupon(bill.coupon_code, bill.phone);
+    setExtraPct(Number(bill.extra_discount_pct) ? String(Number(bill.extra_discount_pct)) : "");
     setHeldOpen(false);
     setTimeout(() => scanRef.current?.focus(), 0);
   }
@@ -618,6 +628,9 @@ export function PosScreen({
       } else if (e.key === "F6") {
         e.preventDefault();
         couponRef.current?.focus();
+      } else if (e.key === "F7") {
+        e.preventDefault();
+        extraRef.current?.select();
       } else if (e.key === "F4") {
         e.preventDefault();
         startHold();
@@ -1000,62 +1013,91 @@ export function PosScreen({
 
         {/* Totals + pay */}
         <div className="border-t border-gray-100 p-4 space-y-3">
-          {coupon ? (
-            <div className="flex items-center gap-2 text-sm rounded-xl border border-green-200 bg-green-50 px-3 py-2">
-              <Ticket className="w-4 h-4 text-green-600" />
-              <span className="font-semibold text-green-800 tracking-wider">{coupon.code}</span>
-              <span className="text-green-700">
-                {coupon.pct}% off · -{totals.coupon.toFixed(2)}
-              </span>
-              {!editSale && (
-                <button
-                  type="button"
-                  onClick={() => setCoupon(null)}
-                  title="Remove coupon"
-                  className="ml-auto p-1 rounded-md text-green-700 hover:bg-green-100"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+          <div className="flex gap-2">
+            <div className="flex-1 min-w-0">
+              {coupon ? (
+                <div className="flex items-center gap-2 text-sm rounded-xl border border-green-200 bg-green-50 px-3 py-2">
+                  <Ticket className="w-4 h-4 text-green-600" />
+                  <span className="font-semibold text-green-800 tracking-wider">{coupon.code}</span>
+                  <span className="text-green-700">
+                    {coupon.pct}% off · -{totals.coupon.toFixed(2)}
+                  </span>
+                  {!editSale && (
+                    <button
+                      type="button"
+                      onClick={() => setCoupon(null)}
+                      title="Remove coupon"
+                      className="ml-auto p-1 rounded-md text-green-700 hover:bg-green-100"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              ) : editSale ? null : (
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Ticket className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+                    <input
+                      ref={couponRef}
+                      value={couponInput}
+                      onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          applyCoupon();
+                        }
+                      }}
+                      placeholder="Coupon code  (F6)"
+                      className={`${inputClass} pl-9 tracking-wider`}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => applyCoupon()}
+                    disabled={!couponInput.trim() || couponChecking}
+                    className="flex items-center gap-1.5 px-4 rounded-lg border border-gray-200 bg-white/80 text-sm font-medium text-neutral-700 hover:bg-white disabled:opacity-50"
+                  >
+                    {couponChecking && <Loader2 className="w-4 h-4 animate-spin" />}
+                    Apply
+                  </button>
+                </div>
               )}
             </div>
-          ) : editSale ? null : (
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Ticket className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
-                <input
-                  ref={couponRef}
-                  value={couponInput}
-                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      applyCoupon();
-                    }
-                  }}
-                  placeholder="Coupon code  (F6)"
-                  className={`${inputClass} pl-9 tracking-wider`}
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => applyCoupon()}
-                disabled={!couponInput.trim() || couponChecking}
-                className="flex items-center gap-1.5 px-4 rounded-lg border border-gray-200 bg-white/80 text-sm font-medium text-neutral-700 hover:bg-white disabled:opacity-50"
-              >
-                {couponChecking && <Loader2 className="w-4 h-4 animate-spin" />}
-                Apply
-              </button>
+            <div className="relative w-40 flex-shrink-0" title="Extra % off the whole bill, after the coupon">
+              <Percent className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+              <input
+                ref={extraRef}
+                value={extraPct}
+                inputMode="decimal"
+                onChange={(e) => {
+                  const v = e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
+                  setExtraPct(num(v) > 100 ? "100" : v);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    scanRef.current?.focus();
+                  }
+                }}
+                placeholder="Extra %  (F7)"
+                className={`${inputClass} pl-9 ${num(extraPct) > 0 ? "border-green-300 bg-green-50 text-green-800 font-semibold" : ""}`}
+              />
             </div>
+          </div>
+          {totals.extra > 0 && (
+            <p className="text-xs text-green-700 -mt-1">
+              Extra {num(extraPct)}% off the bill · -{totals.extra.toFixed(2)}
+            </p>
           )}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             <Total label="Total qty" value={formatQty(totals.qty)} />
             <Total label="MRP" value={totals.mrp.toFixed(2)} />
             <Total
               label="Discount"
-              value={(totals.discount + totals.coupon).toFixed(2)}
-              accent={totals.discount + totals.coupon > 0 ? "green" : undefined}
+              value={(totals.discount + totals.coupon + totals.extra).toFixed(2)}
+              accent={totals.discount + totals.coupon + totals.extra > 0 ? "green" : undefined}
             />
-            <Total label="Amount" value={(totals.amount - totals.coupon).toFixed(2)} />
+            <Total label="Amount" value={(totals.amount - totals.coupon - totals.extra).toFixed(2)} />
             <div className="col-span-2 sm:col-span-1 rounded-xl bg-orange-500 text-white px-3 py-2">
               <div className="text-[11px] font-medium uppercase tracking-wider text-orange-100">Payable</div>
               <div className="text-2xl font-bold leading-tight">{formatRupees(totals.payable)}</div>

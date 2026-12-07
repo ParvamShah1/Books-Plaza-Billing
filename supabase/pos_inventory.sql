@@ -215,6 +215,8 @@ create table public.sales (
   cancel_reason text,
   coupon_code text, -- coupon redeemed on this bill
   coupon_discount numeric(12,2) not null default 0,
+  extra_discount_pct numeric(5,2) not null default 0 check (extra_discount_pct between 0 and 100), -- given by the cashier on the whole bill
+  extra_discount numeric(12,2) not null default 0,
   edited_at timestamptz, -- last change by an admin after payment
   edited_by uuid
 );
@@ -410,8 +412,8 @@ as $$
     and (p_location is null or location_id = p_location);
 $$;
 
--- Paid sales per category. A bill's coupon and round-off are shared across its lines by
--- amount, so the categories add up to the bills' total.
+-- Paid sales per category. A bill's coupon, extra discount and round-off are shared across its
+-- lines by amount, so the categories add up to the bills' total.
 create or replace function public.category_sales(p_from timestamptz, p_to timestamptz, p_location uuid default null)
 returns table (category text, bills bigint, qty numeric, mrp numeric, discount numeric, amount numeric)
 language sql stable
@@ -423,7 +425,9 @@ as $$
            count(distinct s.id) as bills,
            sum(si.qty) as qty,
            round(sum(si.qty * si.price), 2) as mrp,
-           round(sum(si.amount * case when s.total_amount > 0 then s.payable / s.total_amount else 0 end), 2) as amount
+           -- total_amount + coupon + extra = the lines' amount before the bill-level discounts
+           round(sum(si.amount * case when s.total_amount + s.coupon_discount + s.extra_discount > 0
+             then s.payable / (s.total_amount + s.coupon_discount + s.extra_discount) else 0 end), 2) as amount
     from public.sales s
     join public.sale_items si on si.sale_id = s.id
     join public.items i on i.id = si.item_id
@@ -532,6 +536,8 @@ declare
   v_coupon_code text := public.clean_coupon_code(p->>'coupon_code');
   v_coupon public.coupons%rowtype;
   v_coupon_disc numeric := 0;
+  v_extra_pct numeric := coalesce(nullif(p->>'extra_pct', '')::numeric, 0);
+  v_extra_disc numeric := 0;
   v_amount numeric;
   v_payable numeric;
   v_new_coupon text;
@@ -547,6 +553,9 @@ begin
   end if;
   if jsonb_array_length(coalesce(p->'items', '[]'::jsonb)) = 0 then
     raise exception 'Add at least one book';
+  end if;
+  if v_extra_pct < 0 or v_extra_pct > 100 then
+    raise exception 'Extra discount must be between 0 and 100%%';
   end if;
   -- Every paid bill needs a mobile; 0000000000 when the customer won't give one
   if v_status = 'PAID' and v_phone is null then
@@ -628,7 +637,9 @@ begin
     end if;
     v_coupon_disc := round(v_amount * v_coupon.discount_pct / 100, 2);
   end if;
-  v_payable := round(v_amount - v_coupon_disc);
+  -- Extra % the cashier gives on the whole bill, taken off after the coupon
+  v_extra_disc := round((v_amount - v_coupon_disc) * v_extra_pct / 100, 2);
+  v_payable := round(v_amount - v_coupon_disc - v_extra_disc);
 
   if v_status = 'PAID' then
     -- Financial year Apr-Mar, e.g. Oct 2026 -> period "102627"
@@ -669,10 +680,12 @@ begin
     total_qty = v_total_qty,
     total_mrp = v_total_mrp,
     total_discount = v_total_disc,
-    total_amount = v_amount - v_coupon_disc,
+    total_amount = v_amount - v_coupon_disc - v_extra_disc,
     payable = v_payable,
     coupon_code = v_coupon_code,
     coupon_discount = v_coupon_disc,
+    extra_discount_pct = v_extra_pct,
+    extra_discount = v_extra_disc,
     invoice_no = v_invoice,
     paid_at = case when v_status = 'PAID' then now() end,
     created_by = auth.uid()
@@ -716,6 +729,8 @@ declare
   v_sort integer := 0;
   v_coupon_pct numeric := 0;
   v_coupon_disc numeric := 0;
+  v_extra_pct numeric;
+  v_extra_disc numeric := 0;
   v_amount numeric;
   v_payable numeric;
   v_old_discounts jsonb;
@@ -726,6 +741,11 @@ begin
   select * into v_sale from public.sales where id = v_sale_id and status = 'PAID' for update;
   if not found then
     raise exception 'Bill not found or not paid';
+  end if;
+  -- Extra discount: as sent, or the one the bill already has
+  v_extra_pct := coalesce(nullif(p->>'extra_pct', '')::numeric, v_sale.extra_discount_pct);
+  if v_extra_pct < 0 or v_extra_pct > 100 then
+    raise exception 'Extra discount must be between 0 and 100%%';
   end if;
   if v_mode is null or v_mode not in ('CASH', 'UPI', 'CARD') then
     raise exception 'Choose a payment mode';
@@ -799,7 +819,8 @@ begin
     select discount_pct into v_coupon_pct from public.coupons where code = v_sale.coupon_code;
     v_coupon_disc := round(v_amount * coalesce(v_coupon_pct, 0) / 100, 2);
   end if;
-  v_payable := round(v_amount - v_coupon_disc);
+  v_extra_disc := round((v_amount - v_coupon_disc) * v_extra_pct / 100, 2);
+  v_payable := round(v_amount - v_coupon_disc - v_extra_disc);
 
   update public.sales set
     customer_id = v_customer,
@@ -808,9 +829,11 @@ begin
     total_qty = v_total_qty,
     total_mrp = v_total_mrp,
     total_discount = v_total_disc,
-    total_amount = v_amount - v_coupon_disc,
+    total_amount = v_amount - v_coupon_disc - v_extra_disc,
     payable = v_payable,
     coupon_discount = v_coupon_disc,
+    extra_discount_pct = v_extra_pct,
+    extra_discount = v_extra_disc,
     edited_at = now(),
     edited_by = auth.uid()
   where id = v_sale_id;
@@ -917,6 +940,8 @@ as $$
     'payable', s.payable,
     'coupon_code', s.coupon_code,
     'coupon_discount', s.coupon_discount,
+    'extra_discount', s.extra_discount,
+    'extra_discount_pct', s.extra_discount_pct,
     'next_coupon', (
       select jsonb_build_object('code', c.code, 'discount_pct', c.discount_pct)
       from public.coupons c where c.issued_sale_id = s.id and c.status = 'ACTIVE'
@@ -1058,7 +1083,7 @@ create table public.expenses (
   location_id uuid not null references public.locations on delete restrict,
   spent_on date not null default (now() at time zone 'Asia/Kolkata')::date,
   category text not null check (category in (
-    'TEA_FOOD', 'TRANSPORT', 'LABOUR', 'SALARY', 'RENT', 'ELECTRICITY',
+    'TEA_FOOD', 'TRANSPORT', 'LABOUR', 'SALARY', 'RENT', 'ROOM_RENT', 'ELECTRICITY',
     'PRINTING', 'STATIONERY', 'REPAIRS', 'INFLUENCER', 'ADS', 'OTHER'
   )),
   amount numeric(10,2) not null check (amount > 0),

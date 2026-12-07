@@ -11,6 +11,8 @@ export type ReceiptData = {
   total_discount: number;
   payable: number;
   coupon_discount?: number;
+  extra_discount?: number; // extra % the cashier gave on the whole bill
+  extra_discount_pct?: number;
   location_name: string;
   location_address: string;
   items: { name: string; qty: number; price: number; discount_amt: number; amount: number }[];
@@ -37,8 +39,9 @@ export function Receipt({
   cancelled?: boolean;
   narrow?: boolean;
 }) {
-  const couponDiscount = Number(data.coupon_discount ?? 0);
-  const savings = Number(data.total_discount) + couponDiscount;
+  const discount = Number(data.total_discount) + Number(data.coupon_discount ?? 0);
+  const extraDiscount = Number(data.extra_discount ?? 0);
+  const savings = discount + extraDiscount;
   const small = narrow ? "text-[11px]" : "text-xs";
   const big = narrow ? "text-sm" : "text-base";
 
@@ -134,8 +137,14 @@ export function Receipt({
       <div className={`${small} space-y-0.5`}>
         <div className="flex justify-between"><span>Total qty</span><span>{formatQty(Number(data.total_qty))}</span></div>
         <div className="flex justify-between"><span>MRP total</span><span>{money(data.total_mrp)}</span></div>
-        {savings > 0 && (
-          <div className="flex justify-between"><span>Discount</span><span>-{money(savings)}</span></div>
+        {discount > 0 && (
+          <div className="flex justify-between"><span>Discount</span><span>-{money(discount)}</span></div>
+        )}
+        {extraDiscount > 0 && (
+          <div className="flex justify-between">
+            <span>Extra {Number(data.extra_discount_pct ?? 0)}% off</span>
+            <span>-{money(extraDiscount)}</span>
+          </div>
         )}
       </div>
       <div className={`flex justify-between font-bold ${big} border-t border-black mt-1 pt-1`}>

@@ -33,6 +33,7 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
           phone: sale.phone,
           coupon_code: sale.coupon_code,
           coupon_pct: sale.coupon_code ? await couponPct(sale.coupon_code) : 0,
+          extra_pct: Number(sale.extra_discount_pct ?? 0),
         }
       : undefined;
 
