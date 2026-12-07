@@ -42,6 +42,8 @@ export default async function ReceiptPage({
             total_discount: sale.total_discount,
             payable: sale.payable,
             coupon_discount: sale.coupon_discount,
+            extra_discount: sale.extra_discount,
+            extra_discount_pct: sale.extra_discount_pct,
             location_name: sale.location?.name ?? "",
             location_address: sale.location?.address ?? "",
             items: sale.items ?? [],

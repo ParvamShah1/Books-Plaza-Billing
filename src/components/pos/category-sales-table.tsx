@@ -45,7 +45,7 @@ export function CategorySalesTable({ rows, fileName }: { rows: CategorySales[]; 
     <div className="glass-card rounded-xl overflow-x-auto">
       <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-gray-100">
         <p className="text-xs text-neutral-500">
-          Discount includes category discounts and coupons. Bills counts every bill with that category in it.
+          Discount includes category discounts, coupons and extra bill discounts. Bills counts every bill with that category in it.
         </p>
         <button
           type="button"

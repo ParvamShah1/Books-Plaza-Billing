@@ -88,6 +88,8 @@ export type Sale = {
   cancel_reason: string | null;
   coupon_code: string | null;
   coupon_discount: number;
+  extra_discount_pct: number;
+  extra_discount: number;
   edited_at?: string | null;
   location?: Pick<Location, "id" | "name" | "code" | "address"> | null;
   next_coupon?: { code: string; discount_pct: number; status: string } | null;
